@@ -1,0 +1,1505 @@
+{
+  "info": {
+    "_postman_id": "fadde599-0c98-55e4-ac57-79defb5c0010",
+    "name": "Hospital Management — Mobile App API",
+    "description": "Generated from the Django API (export_api_docs). Set `base_url`, run **Login** (or Register): the tokens are saved to the collection and sent as `Authorization: Bearer {{access_token}}` automatically.\n\nForgot password: run *send code*, read the code from the email (the dev server prints it in its console), put it in *verify code*, then *set new password* (uses the saved `reset_token`).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{access_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000/api"
+    },
+    {
+      "key": "access_token",
+      "value": ""
+    },
+    {
+      "key": "refresh_token",
+      "value": ""
+    },
+    {
+      "key": "reset_token",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Change password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app/auth/change-password/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app",
+                "auth",
+                "change-password",
+                ""
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Change the password while logged in.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"current_password\": \"string\",\n  \"new_password\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Forgot password: send code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app/auth/forgot-password/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app",
+                "auth",
+                "forgot-password",
+                ""
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Email a 6-digit reset code (valid 15 minutes). Always answers the same, so it can't reveal which emails exist.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"rahim@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app/auth/login/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app",
+                "auth",
+                "login",
+                ""
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Sign in with email and password.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"rahim@example.com\",\n  \"password\": \"Str0ng-pass!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Save tokens from login / register / refresh so other requests can use them.",
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    const body = pm.response.json();",
+                  "    if (body.access) pm.collectionVariables.set(\"access_token\", body.access);",
+                  "    if (body.refresh) pm.collectionVariables.set(\"refresh_token\", body.refresh);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app/auth/logout/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app",
+                "auth",
+                "logout",
+                ""
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Revoke the refresh token on this device.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh\": \"{{refresh_token}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Refresh tokens",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app/auth/refresh/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app",
+                "auth",
+                "refresh",
+                ""
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Swap a refresh token for a new access token (and a new refresh token; the old one stops working).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh\": \"{{refresh_token}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Save tokens from login / register / refresh so other requests can use them.",
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    const body = pm.response.json();",
+                  "    if (body.access) pm.collectionVariables.set(\"access_token\", body.access);",
+                  "    if (body.refresh) pm.collectionVariables.set(\"refresh_token\", body.refresh);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app/auth/register/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app",
+                "auth",
+                "register",
+                ""
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Create an app account and sign in. Returns tokens like login.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Rahim Uddin\",\n  \"email\": \"rahim@example.com\",\n  \"phone\": \"+8801711000000\",\n  \"gender\": \"male\",\n  \"password\": \"Str0ng-pass!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Save tokens from login / register / refresh so other requests can use them.",
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    const body = pm.response.json();",
+                  "    if (body.access) pm.collectionVariables.set(\"access_token\", body.access);",
+                  "    if (body.refresh) pm.collectionVariables.set(\"refresh_token\", body.refresh);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Forgot password: set new password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app/auth/reset-password/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app",
+                "auth",
+                "reset-password",
+                ""
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Set a new password with the `reset_token`. Signs the account out on every device.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reset_token\": \"{{reset_token}}\",\n  \"new_password\": \"N3w-Str0ng-pass!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Forgot password: verify code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app/auth/verify-reset-code/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app",
+                "auth",
+                "verify-reset-code",
+                ""
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Check the emailed code. Returns a `reset_token` for the final step. 5 wrong tries cancel the code.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"rahim@example.com\",\n  \"code\": \"123456\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    pm.collectionVariables.set(\"reset_token\", pm.response.json().reset_token);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Profile",
+      "item": [
+        {
+          "name": "My account",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app/me/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app",
+                "me",
+                ""
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Update my account",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app/me/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app",
+                "me",
+                ""
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "JSON, or multipart/form-data to upload `avatar`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"string\",\n  \"phone\": \"string\",\n  \"gender\": \"male\",\n  \"country\": \"string\",\n  \"avatar\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete my account",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app/me/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app",
+                "me",
+                ""
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Permanently deletes the account. Medical and trip records are kept without the link."
+          }
+        },
+        {
+          "name": "My medical profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app/me/patient/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app",
+                "me",
+                "patient",
+                ""
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Created from the account on first use."
+          }
+        },
+        {
+          "name": "Replace my medical profile",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app/me/patient/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app",
+                "me",
+                "patient",
+                ""
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"first_name\": \"string\",\n  \"last_name\": \"string\",\n  \"gender\": \"male\",\n  \"date_of_birth\": \"2026-12-01\",\n  \"blood_group\": \"A+\",\n  \"phone\": \"string\",\n  \"address\": \"string\",\n  \"city\": \"string\",\n  \"emergency_contact_name\": \"string\",\n  \"emergency_contact_phone\": \"string\",\n  \"allergies\": \"string\",\n  \"medical_notes\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Update my medical profile",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app/me/patient/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app",
+                "me",
+                "patient",
+                ""
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"first_name\": \"string\",\n  \"last_name\": \"string\",\n  \"gender\": \"male\",\n  \"date_of_birth\": \"2026-12-01\",\n  \"blood_group\": \"A+\",\n  \"phone\": \"string\",\n  \"address\": \"string\",\n  \"city\": \"string\",\n  \"emergency_contact_name\": \"string\",\n  \"emergency_contact_phone\": \"string\",\n  \"allergies\": \"string\",\n  \"medical_notes\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Doctors & hospitals",
+      "item": [
+        {
+          "name": "Departments",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app/departments/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app",
+                "departments",
+                ""
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "ordering",
+                  "value": "string",
+                  "description": "Which field to use when ordering the results.",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "cardio",
+                  "description": "A search term.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "All open departments with how many doctors work in each."
+          }
+        },
+        {
+          "name": "Doctors",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app/doctors/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app",
+                "doctors",
+                ""
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "department",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "gender",
+                  "value": "female",
+                  "description": "* `male` - Male\n* `female` - Female\n* `other` - Other",
+                  "disabled": true
+                },
+                {
+                  "key": "lat",
+                  "value": "23.8103",
+                  "description": "Your latitude. With `lng`, results are sorted nearest first and include `distance_km`.",
+                  "disabled": true
+                },
+                {
+                  "key": "lng",
+                  "value": "90.4125",
+                  "description": "Your longitude.",
+                  "disabled": true
+                },
+                {
+                  "key": "ordering",
+                  "value": "string",
+                  "description": "Which field to use when ordering the results.",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "A page number within the paginated result set.",
+                  "disabled": true
+                },
+                {
+                  "key": "page_size",
+                  "value": "1",
+                  "description": "Number of results to return per page.",
+                  "disabled": true
+                },
+                {
+                  "key": "radius_km",
+                  "value": "10",
+                  "description": "Only results within this many km (default 25, max 300). Needs lat/lng.",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "cardio",
+                  "description": "A search term.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Doctors taking appointments. Search by name, specialist, designation or chamber."
+          }
+        },
+        {
+          "name": "Doctor details",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app/doctors/:id/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app",
+                "doctors",
+                ":id",
+                ""
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": "A unique integer value identifying this doctor."
+                }
+              ],
+              "query": []
+            },
+            "description": "Doctors taking appointments. Search by name, specialist, designation or chamber."
+          }
+        },
+        {
+          "name": "Doctor's free time slots",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app/doctors/:id/slots/?date=2026-12-01",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app",
+                "doctors",
+                ":id",
+                "slots",
+                ""
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": "A unique integer value identifying this doctor."
+                }
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "2026-12-01",
+                  "description": "YYYY-MM-DD",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "20-minute slots in the doctor's shift for one day; booked or past slots are `available: false`."
+          }
+        },
+        {
+          "name": "Hospitals",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app/hospitals/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app",
+                "hospitals",
+                ""
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "city",
+                  "value": "string",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "emergency_available",
+                  "value": "True",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "hospital_type",
+                  "value": "string",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "lat",
+                  "value": "23.8103",
+                  "description": "Your latitude. With `lng`, results are sorted nearest first and include `distance_km`.",
+                  "disabled": true
+                },
+                {
+                  "key": "lng",
+                  "value": "90.4125",
+                  "description": "Your longitude.",
+                  "disabled": true
+                },
+                {
+                  "key": "ordering",
+                  "value": "string",
+                  "description": "Which field to use when ordering the results.",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "A page number within the paginated result set.",
+                  "disabled": true
+                },
+                {
+                  "key": "page_size",
+                  "value": "1",
+                  "description": "Number of results to return per page.",
+                  "disabled": true
+                },
+                {
+                  "key": "radius_km",
+                  "value": "10",
+                  "description": "Only results within this many km (default 25, max 300). Needs lat/lng.",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "cardio",
+                  "description": "A search term.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Hospitals in the directory (\"Search hospital\" screen). Search by name or place."
+          }
+        },
+        {
+          "name": "Hospital details",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app/hospitals/:id/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app",
+                "hospitals",
+                ":id",
+                ""
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": "A unique integer value identifying this hospital."
+                }
+              ],
+              "query": []
+            },
+            "description": "Hospitals in the directory (\"Search hospital\" screen). Search by name or place."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Appointments",
+      "item": [
+        {
+          "name": "My appointments",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app/appointments/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app",
+                "appointments",
+                ""
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "ordering",
+                  "value": "string",
+                  "description": "Which field to use when ordering the results.",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "A page number within the paginated result set.",
+                  "disabled": true
+                },
+                {
+                  "key": "page_size",
+                  "value": "1",
+                  "description": "Number of results to return per page.",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "cardio",
+                  "description": "A search term.",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "cancelled",
+                  "description": "* `scheduled` - Scheduled\n* `completed` - Completed\n* `cancelled` - Cancelled\n* `no_show` - No-show",
+                  "disabled": true
+                },
+                {
+                  "key": "when",
+                  "value": "upcoming",
+                  "description": "upcoming = today and later, soonest first.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Book an appointment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app/appointments/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app",
+                "appointments",
+                ""
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"doctor\": 1,\n  \"date\": \"2026-12-02\",\n  \"time\": \"10:20\",\n  \"type\": \"consultation\",\n  \"reason\": \"Fever for 3 days\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Appointment details",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app/appointments/:id/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app",
+                "appointments",
+                ":id",
+                ""
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": "A unique integer value identifying this appointment."
+                }
+              ],
+              "query": []
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Cancel an appointment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app/appointments/:id/cancel/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app",
+                "appointments",
+                ":id",
+                "cancel",
+                ""
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": "A unique integer value identifying this appointment."
+                }
+              ],
+              "query": []
+            },
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ambulance",
+      "item": [
+        {
+          "name": "Ambulance fare estimate",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app/ambulance/quote/?pickup_lat=23.7577&pickup_lng=90.3897",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app",
+                "ambulance",
+                "quote",
+                ""
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "destination_lat",
+                  "value": "23.7465",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "destination_lng",
+                  "value": "90.3760",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "hospital",
+                  "value": "1",
+                  "description": "Destination hospital id (from nearest_hospitals).",
+                  "disabled": true
+                },
+                {
+                  "key": "pickup_lat",
+                  "value": "23.7577",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "pickup_lng",
+                  "value": "90.3897",
+                  "description": "",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "Pickup only → nearest hospitals. With a destination → fare and arrival time for each ambulance type."
+          }
+        },
+        {
+          "name": "My ambulance requests",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app/ambulance/requests/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app",
+                "ambulance",
+                "requests",
+                ""
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "ordering",
+                  "value": "string",
+                  "description": "Which field to use when ordering the results.",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "A page number within the paginated result set.",
+                  "disabled": true
+                },
+                {
+                  "key": "page_size",
+                  "value": "1",
+                  "description": "Number of results to return per page.",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "cardio",
+                  "description": "A search term.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Request an ambulance",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app/ambulance/requests/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app",
+                "ambulance",
+                "requests",
+                ""
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Sends the nearest free ambulance (of `ambulance_type`, if given) straight away.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pickup_lat\": \"23.757700\",\n  \"pickup_lng\": \"90.389700\",\n  \"pickup_address\": \"House 7, Road 2, Farmgate\",\n  \"destination_hospital\": 1,\n  \"ambulance_type\": \"als\",\n  \"notes\": \"Needs oxygen, 3rd floor\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Track an ambulance request",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app/ambulance/requests/:id/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app",
+                "ambulance",
+                "requests",
+                ":id",
+                ""
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": "A unique integer value identifying this ambulance trip."
+                }
+              ],
+              "query": []
+            },
+            "description": "Poll every 5–10 s while active: ambulance position, driver, status and ETA."
+          }
+        },
+        {
+          "name": "Cancel an ambulance request",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app/ambulance/requests/:id/cancel/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app",
+                "ambulance",
+                "requests",
+                ":id",
+                "cancel",
+                ""
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": "A unique integer value identifying this ambulance trip."
+                }
+              ],
+              "query": []
+            },
+            "description": "Possible until the patient is picked up."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Hospital requests",
+      "item": [
+        {
+          "name": "My hospital requests",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app/hospital-requests/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app",
+                "hospital-requests",
+                ""
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "ordering",
+                  "value": "string",
+                  "description": "Which field to use when ordering the results.",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "A page number within the paginated result set.",
+                  "disabled": true
+                },
+                {
+                  "key": "page_size",
+                  "value": "1",
+                  "description": "Number of results to return per page.",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "cardio",
+                  "description": "A search term.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Claims and new-hospital submissions you sent, with their review status."
+          }
+        },
+        {
+          "name": "Claim this hospital",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app/hospitals/:id/claim/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app",
+                "hospitals",
+                ":id",
+                "claim",
+                ""
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": "A unique integer value identifying this hospital."
+                }
+              ],
+              "query": []
+            },
+            "description": "\"Claim The Hospital\": ask to become its manager. An admin approves or rejects it.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"first_name\": \"Rahim\",\n  \"last_name\": \"Uddin\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Add a hospital that isn't listed",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app/hospitals/submit/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app",
+                "hospitals",
+                "submit",
+                ""
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "\"Can't find your hospital? Add it manually.\" It stays hidden until an admin approves you as manager.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"first_name\": \"Rahim\",\n  \"last_name\": \"Uddin\",\n  \"name\": \"Green Life Clinic\",\n  \"phone\": \"+88029611111\",\n  \"email\": \"info@greenlife.example.org\",\n  \"street\": \"Road 7, Dhanmondi\",\n  \"city\": \"Dhaka\",\n  \"state\": \"Dhaka Division\",\n  \"country\": \"Bangladesh\",\n  \"website\": \"https://greenlife.example.org\",\n  \"facebook\": \"https://facebook.com/greenlife\",\n  \"latitude\": \"23.746100\",\n  \"longitude\": \"90.374200\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

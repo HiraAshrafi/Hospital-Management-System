@@ -1,0 +1,2526 @@
+openapi: 3.0.3
+info:
+  title: Hospital Management System — Mobile App API
+  version: 1.0.0
+  description: 'REST API for the hospital admin panel (`/api/...`, staff only) and the mobile app (`/api/app/...`).
+
+
+    **Auth:** send `Authorization: Bearer <access token>` from login/register. Access tokens last 60 minutes; use the refresh
+    token at `/api/app/auth/refresh/` to get a new pair.
+
+
+    **Errors:** `{"detail": "message"}` or `{"field": ["message"]}` with a 4xx status.
+
+
+    **Lists** are paginated: `{count, next, previous, results}`; use `?page=` and `?page_size=` (max 100).'
+paths:
+  /api/app/ambulance/quote/:
+    get:
+      operationId: app_ambulance_quote_retrieve
+      description: Pickup only → nearest hospitals. With a destination → fare and arrival time for each ambulance type.
+      summary: Ambulance fare estimate
+      parameters:
+      - in: query
+        name: destination_lat
+        schema:
+          type: number
+      - in: query
+        name: destination_lng
+        schema:
+          type: number
+      - in: query
+        name: hospital
+        schema:
+          type: integer
+        description: Destination hospital id (from nearest_hospitals).
+      - in: query
+        name: pickup_lat
+        schema:
+          type: number
+        required: true
+      - in: query
+        name: pickup_lng
+        schema:
+          type: number
+        required: true
+      tags:
+      - App · Ambulance
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AmbulanceQuote'
+          description: ''
+  /api/app/ambulance/requests/:
+    get:
+      operationId: app_ambulance_requests_list
+      summary: My ambulance requests
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - App · Ambulance
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAppAmbulanceTripList'
+          description: ''
+    post:
+      operationId: app_ambulance_requests_create
+      description: Sends the nearest free ambulance (of `ambulance_type`, if given) straight away.
+      summary: Request an ambulance
+      tags:
+      - App · Ambulance
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AmbulanceRequestRequest'
+            examples:
+              Request:
+                value:
+                  pickup_lat: '23.757700'
+                  pickup_lng: '90.389700'
+                  pickup_address: House 7, Road 2, Farmgate
+                  destination_hospital: 1
+                  ambulance_type: als
+                  notes: Needs oxygen, 3rd floor
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AmbulanceRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AmbulanceRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppAmbulanceTrip'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
+          description: ''
+  /api/app/ambulance/requests/{id}/:
+    get:
+      operationId: app_ambulance_requests_retrieve
+      description: 'Poll every 5–10 s while active: ambulance position, driver, status and ETA.'
+      summary: Track an ambulance request
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this ambulance trip.
+        required: true
+      tags:
+      - App · Ambulance
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppAmbulanceTrip'
+          description: ''
+  /api/app/ambulance/requests/{id}/cancel/:
+    post:
+      operationId: app_ambulance_requests_cancel_create
+      description: Possible until the patient is picked up.
+      summary: Cancel an ambulance request
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this ambulance trip.
+        required: true
+      tags:
+      - App · Ambulance
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppAmbulanceTrip'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
+          description: ''
+  /api/app/appointments/:
+    get:
+      operationId: app_appointments_list
+      summary: My appointments
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - cancelled
+          - completed
+          - no_show
+          - scheduled
+        description: '* `scheduled` - Scheduled
+
+          * `completed` - Completed
+
+          * `cancelled` - Cancelled
+
+          * `no_show` - No-show'
+      - in: query
+        name: when
+        schema:
+          type: string
+          enum:
+          - past
+          - upcoming
+        description: upcoming = today and later, soonest first.
+      tags:
+      - App · Appointments
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAppAppointmentList'
+          description: ''
+    post:
+      operationId: app_appointments_create
+      summary: Book an appointment
+      tags:
+      - App · Appointments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppointmentBookRequest'
+            examples:
+              Book:
+                value:
+                  doctor: 1
+                  date: '2026-12-02'
+                  time: '10:20'
+                  type: consultation
+                  reason: Fever for 3 days
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AppointmentBookRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AppointmentBookRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppAppointment'
+          description: ''
+  /api/app/appointments/{id}/:
+    get:
+      operationId: app_appointments_retrieve
+      summary: Appointment details
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this appointment.
+        required: true
+      tags:
+      - App · Appointments
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppAppointment'
+          description: ''
+  /api/app/appointments/{id}/cancel/:
+    post:
+      operationId: app_appointments_cancel_create
+      summary: Cancel an appointment
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this appointment.
+        required: true
+      tags:
+      - App · Appointments
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppAppointment'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
+          description: ''
+  /api/app/auth/change-password/:
+    post:
+      operationId: app_auth_change_password_create
+      description: Change the password while logged in.
+      summary: Change password
+      tags:
+      - App · Auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppChangePasswordRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AppChangePasswordRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AppChangePasswordRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
+          description: ''
+  /api/app/auth/forgot-password/:
+    post:
+      operationId: app_auth_forgot_password_create
+      description: Email a 6-digit reset code (valid 15 minutes). Always answers the same, so it can't reveal which emails
+        exist.
+      summary: 'Forgot password: send code'
+      tags:
+      - App · Auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForgotPasswordRequest'
+            examples:
+              ForgotPassword:
+                value:
+                  email: rahim@example.com
+                summary: Forgot password
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ForgotPasswordRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ForgotPasswordRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
+          description: ''
+  /api/app/auth/login/:
+    post:
+      operationId: app_auth_login_create
+      description: Sign in with email and password.
+      summary: Login
+      tags:
+      - App · Auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            examples:
+              Login:
+                value:
+                  email: rahim@example.com
+                  password: Str0ng-pass!
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
+          description: ''
+  /api/app/auth/logout/:
+    post:
+      operationId: app_auth_logout_create
+      description: Revoke the refresh token on this device.
+      summary: Logout
+      tags:
+      - App · Auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
+          description: ''
+  /api/app/auth/refresh/:
+    post:
+      operationId: app_auth_refresh_create
+      description: Swap a refresh token for a new access token (and a new refresh token; the old one stops working).
+      summary: Refresh tokens
+      tags:
+      - App · Auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenRefresh'
+          description: ''
+  /api/app/auth/register/:
+    post:
+      operationId: app_auth_register_create
+      description: Create an app account and sign in. Returns tokens like login.
+      summary: Register
+      tags:
+      - App · Auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+            examples:
+              Register:
+                value:
+                  full_name: Rahim Uddin
+                  email: rahim@example.com
+                  phone: '+8801711000000'
+                  gender: male
+                  password: Str0ng-pass!
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+          description: ''
+  /api/app/auth/reset-password/:
+    post:
+      operationId: app_auth_reset_password_create
+      description: Set a new password with the `reset_token`. Signs the account out on every device.
+      summary: 'Forgot password: set new password'
+      tags:
+      - App · Auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordRequest'
+            examples:
+              ResetPassword:
+                value:
+                  reset_token: <from verify-reset-code>
+                  new_password: N3w-Str0ng-pass!
+                summary: Reset password
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
+          description: ''
+  /api/app/auth/verify-reset-code/:
+    post:
+      operationId: app_auth_verify_reset_code_create
+      description: Check the emailed code. Returns a `reset_token` for the final step. 5 wrong tries cancel the code.
+      summary: 'Forgot password: verify code'
+      tags:
+      - App · Auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyResetCodeRequest'
+            examples:
+              VerifyCode:
+                value:
+                  email: rahim@example.com
+                  code: '123456'
+                summary: Verify code
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/VerifyResetCodeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/VerifyResetCodeRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResetToken'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
+          description: ''
+  /api/app/departments/:
+    get:
+      operationId: app_departments_list
+      description: All open departments with how many doctors work in each.
+      summary: Departments
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - App · Doctors & hospitals
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AppDepartment'
+          description: ''
+  /api/app/doctors/:
+    get:
+      operationId: app_doctors_list
+      description: Doctors taking appointments. Search by name, specialist, designation or chamber.
+      summary: Doctors
+      parameters:
+      - in: query
+        name: department
+        schema:
+          type: integer
+      - in: query
+        name: gender
+        schema:
+          type: string
+          enum:
+          - female
+          - male
+          - other
+        description: '* `male` - Male
+
+          * `female` - Female
+
+          * `other` - Other'
+      - in: query
+        name: lat
+        schema:
+          type: number
+        description: Your latitude. With `lng`, results are sorted nearest first and include `distance_km`.
+      - in: query
+        name: lng
+        schema:
+          type: number
+        description: Your longitude.
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: radius_km
+        schema:
+          type: number
+        description: Only results within this many km (default 25, max 300). Needs lat/lng.
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - App · Doctors & hospitals
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAppDoctorList'
+          description: ''
+  /api/app/doctors/{id}/:
+    get:
+      operationId: app_doctors_retrieve
+      description: Doctors taking appointments. Search by name, specialist, designation or chamber.
+      summary: Doctor details
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this doctor.
+        required: true
+      tags:
+      - App · Doctors & hospitals
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppDoctor'
+          description: ''
+  /api/app/doctors/{id}/slots/:
+    get:
+      operationId: app_doctors_slots_retrieve
+      description: '20-minute slots in the doctor''s shift for one day; booked or past slots are `available: false`.'
+      summary: Doctor's free time slots
+      parameters:
+      - in: query
+        name: date
+        schema:
+          type: string
+          format: date
+        description: YYYY-MM-DD
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this doctor.
+        required: true
+      tags:
+      - App · Doctors & hospitals
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlotsResponse'
+          description: ''
+  /api/app/hospital-requests/:
+    get:
+      operationId: app_hospital_requests_list
+      description: Claims and new-hospital submissions you sent, with their review status.
+      summary: My hospital requests
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - App · Hospital requests
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAppHospitalRequestList'
+          description: ''
+  /api/app/hospitals/:
+    get:
+      operationId: app_hospitals_list
+      description: Hospitals in the directory ("Search hospital" screen). Search by name or place.
+      summary: Hospitals
+      parameters:
+      - in: query
+        name: city
+        schema:
+          type: string
+      - in: query
+        name: emergency_available
+        schema:
+          type: boolean
+      - in: query
+        name: hospital_type
+        schema:
+          type: string
+      - in: query
+        name: lat
+        schema:
+          type: number
+        description: Your latitude. With `lng`, results are sorted nearest first and include `distance_km`.
+      - in: query
+        name: lng
+        schema:
+          type: number
+        description: Your longitude.
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: radius_km
+        schema:
+          type: number
+        description: Only results within this many km (default 25, max 300). Needs lat/lng.
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - App · Doctors & hospitals
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAppHospitalList'
+          description: ''
+  /api/app/hospitals/{id}/:
+    get:
+      operationId: app_hospitals_retrieve
+      description: Hospitals in the directory ("Search hospital" screen). Search by name or place.
+      summary: Hospital details
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this hospital.
+        required: true
+      tags:
+      - App · Doctors & hospitals
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppHospital'
+          description: ''
+  /api/app/hospitals/{id}/claim/:
+    post:
+      operationId: app_hospitals_claim_create
+      description: '"Claim The Hospital": ask to become its manager. An admin approves or rejects it.'
+      summary: Claim this hospital
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this hospital.
+        required: true
+      tags:
+      - App · Hospital requests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HospitalClaimRequest'
+            examples:
+              Claim:
+                value:
+                  first_name: Rahim
+                  last_name: Uddin
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/HospitalClaimRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/HospitalClaimRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppHospitalRequest'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
+          description: ''
+  /api/app/hospitals/submit/:
+    post:
+      operationId: app_hospitals_submit_create
+      description: '"Can''t find your hospital? Add it manually." It stays hidden until an admin approves you as manager.'
+      summary: Add a hospital that isn't listed
+      tags:
+      - App · Hospital requests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HospitalSubmitRequest'
+            examples:
+              AddHospital:
+                value:
+                  first_name: Rahim
+                  last_name: Uddin
+                  name: Green Life Clinic
+                  phone: '+88029611111'
+                  email: info@greenlife.example.org
+                  street: Road 7, Dhanmondi
+                  city: Dhaka
+                  state: Dhaka Division
+                  country: Bangladesh
+                  website: https://greenlife.example.org
+                  facebook: https://facebook.com/greenlife
+                  latitude: '23.746100'
+                  longitude: '90.374200'
+                summary: Add hospital
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/HospitalSubmitRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/HospitalSubmitRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppHospitalRequest'
+          description: ''
+  /api/app/me/:
+    get:
+      operationId: app_me_retrieve
+      summary: My account
+      tags:
+      - App · Profile
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppUser'
+          description: ''
+    patch:
+      operationId: app_me_partial_update
+      description: JSON, or multipart/form-data to upload `avatar`.
+      summary: Update my account
+      tags:
+      - App · Profile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedAppUserRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedAppUserRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedAppUserRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppUser'
+          description: ''
+    delete:
+      operationId: app_me_destroy
+      description: Permanently deletes the account. Medical and trip records are kept without the link.
+      summary: Delete my account
+      tags:
+      - App · Profile
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
+          description: ''
+  /api/app/me/patient/:
+    get:
+      operationId: app_me_patient_retrieve
+      description: Created from the account on first use.
+      summary: My medical profile
+      tags:
+      - App · Profile
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PatientProfile'
+          description: ''
+    put:
+      operationId: app_me_patient_update
+      summary: Replace my medical profile
+      tags:
+      - App · Profile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatientProfileRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatientProfileRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatientProfileRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PatientProfile'
+          description: ''
+    patch:
+      operationId: app_me_patient_partial_update
+      summary: Update my medical profile
+      tags:
+      - App · Profile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPatientProfileRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPatientProfileRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPatientProfileRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PatientProfile'
+          description: ''
+components:
+  schemas:
+    AmbulanceOption:
+      type: object
+      properties:
+        type:
+          $ref: '#/components/schemas/AmbulanceTypeEnum'
+        label:
+          type: string
+        available:
+          type: boolean
+          description: False = none of this type is free right now.
+        eta_minutes:
+          type: integer
+          nullable: true
+          description: Minutes for the nearest free one to reach the pickup.
+        fare:
+          type: number
+          format: double
+          nullable: true
+          description: Estimated fare in BDT for this trip.
+      required:
+      - available
+      - eta_minutes
+      - fare
+      - label
+      - type
+    AmbulanceQuote:
+      type: object
+      properties:
+        nearest_hospitals:
+          type: array
+          items:
+            $ref: '#/components/schemas/NearbyHospital'
+        night_pricing:
+          type: boolean
+        trip_km:
+          type: number
+          format: double
+          nullable: true
+        trip_minutes:
+          type: integer
+          nullable: true
+        options:
+          type: array
+          items:
+            $ref: '#/components/schemas/AmbulanceOption'
+      required:
+      - nearest_hospitals
+      - night_pricing
+      - options
+      - trip_km
+      - trip_minutes
+    AmbulanceRequestRequest:
+      type: object
+      properties:
+        pickup_lat:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        pickup_lng:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        pickup_address:
+          type: string
+          maxLength: 255
+        destination_hospital:
+          type: integer
+          nullable: true
+        destination_lat:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        destination_lng:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        destination_address:
+          type: string
+          maxLength: 255
+        ambulance_type:
+          description: 'Leave empty for the fastest ambulance of any type.
+
+
+            * `basic` - Basic (BLS)
+
+            * `als` - Advanced (ALS, oxygen)
+
+            * `icu` - ICU ambulance
+
+            * `freezer` - Freezer van'
+          oneOf:
+          - $ref: '#/components/schemas/AmbulanceTypeEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        patient_name:
+          type: string
+          description: Defaults to your name.
+          maxLength: 150
+        contact_phone:
+          type: string
+          description: Defaults to your phone.
+          maxLength: 30
+        notes:
+          type: string
+      required:
+      - pickup_lat
+      - pickup_lng
+    AmbulanceTypeEnum:
+      enum:
+      - basic
+      - als
+      - icu
+      - freezer
+      type: string
+      description: '* `basic` - Basic (BLS)
+
+        * `als` - Advanced (ALS, oxygen)
+
+        * `icu` - ICU ambulance
+
+        * `freezer` - Freezer van'
+    AppAmbulance:
+      type: object
+      properties:
+        vehicle_no:
+          type: string
+          title: Vehicle number
+          maxLength: 30
+        type:
+          $ref: '#/components/schemas/AmbulanceTypeEnum'
+        type_label:
+          type: string
+          readOnly: true
+        driver_name:
+          type: string
+          maxLength: 120
+        driver_phone:
+          type: string
+          maxLength: 30
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        speed_kmh:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,1})?$
+          nullable: true
+        last_seen_seconds:
+          type: integer
+          nullable: true
+          readOnly: true
+      required:
+      - driver_name
+      - last_seen_seconds
+      - type_label
+      - vehicle_no
+    AppAmbulanceTrip:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        status:
+          $ref: '#/components/schemas/TripStatusEnum'
+        status_label:
+          type: string
+          readOnly: true
+        ambulance:
+          allOf:
+          - $ref: '#/components/schemas/AppAmbulance'
+          readOnly: true
+        patient_name:
+          type: string
+          maxLength: 150
+        contact_phone:
+          type: string
+          maxLength: 30
+        pickup_address:
+          type: string
+          maxLength: 255
+        pickup_lat:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        pickup_lng:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        destination_hospital:
+          type: integer
+          nullable: true
+        destination_address:
+          type: string
+          maxLength: 255
+        destination_lat:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        destination_lng:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        distance_km:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,2})?$
+        estimated_fare:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        fare_breakdown: {}
+        final_fare:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          nullable: true
+        remaining_km:
+          type: number
+          format: double
+          nullable: true
+          readOnly: true
+          description: Road km left to the current target (pickup, then hospital).
+        eta_minutes:
+          type: integer
+          nullable: true
+          readOnly: true
+        can_cancel:
+          type: boolean
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+        picked_up_at:
+          type: string
+          format: date-time
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        cancelled_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - ambulance
+      - can_cancel
+      - contact_phone
+      - destination_lat
+      - destination_lng
+      - distance_km
+      - estimated_fare
+      - eta_minutes
+      - id
+      - patient_name
+      - pickup_lat
+      - pickup_lng
+      - remaining_km
+      - status_label
+    AppAppointment:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        doctor:
+          allOf:
+          - $ref: '#/components/schemas/AppDoctorMini'
+          readOnly: true
+        date:
+          type: string
+          format: date
+        time:
+          type: string
+          format: time
+        type:
+          $ref: '#/components/schemas/AppointmentTypeEnum'
+        reason:
+          type: string
+          maxLength: 255
+        status:
+          $ref: '#/components/schemas/AppointmentStatusEnum'
+        fee:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        can_cancel:
+          type: boolean
+          readOnly: true
+      required:
+      - can_cancel
+      - created_at
+      - date
+      - doctor
+      - id
+      - time
+    AppChangePasswordRequest:
+      type: object
+      properties:
+        current_password:
+          type: string
+          writeOnly: true
+          minLength: 1
+        new_password:
+          type: string
+          writeOnly: true
+          minLength: 8
+      required:
+      - current_password
+      - new_password
+    AppDepartment:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 120
+        code:
+          type: string
+          maxLength: 20
+        description:
+          type: string
+        location:
+          type: string
+          description: e.g. Block A, 2nd floor
+          maxLength: 120
+        phone:
+          type: string
+          maxLength: 30
+        doctor_count:
+          type: integer
+          readOnly: true
+      required:
+      - doctor_count
+      - id
+      - name
+    AppDoctor:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        full_name:
+          type: string
+          readOnly: true
+        gender:
+          oneOf:
+          - $ref: '#/components/schemas/GenderEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        designation:
+          type: string
+          description: e.g. Professor, Senior Consultant
+          maxLength: 80
+        specialization:
+          type: string
+          maxLength: 120
+        qualification:
+          type: string
+          maxLength: 200
+        department:
+          type: integer
+          nullable: true
+        department_name:
+          type: string
+          readOnly: true
+          default: ''
+        experience_years:
+          type: integer
+          maximum: 65535
+          minimum: 0
+        consultation_fee:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        available_days:
+          description: e.g. ["sat", "sun", "mon"]
+        shift_start:
+          type: string
+          format: time
+          nullable: true
+        shift_end:
+          type: string
+          format: time
+          nullable: true
+        chamber:
+          type: string
+          title: Chamber / practice location
+          maxLength: 255
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        phone:
+          type: string
+          maxLength: 30
+        bio:
+          type: string
+        distance_km:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+          description: Only when lat/lng are sent.
+      required:
+      - department_name
+      - distance_km
+      - full_name
+      - id
+    AppDoctorMini:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        full_name:
+          type: string
+          readOnly: true
+        designation:
+          type: string
+          description: e.g. Professor, Senior Consultant
+          maxLength: 80
+        specialization:
+          type: string
+          maxLength: 120
+        department_name:
+          type: string
+          readOnly: true
+          default: ''
+        chamber:
+          type: string
+          title: Chamber / practice location
+          maxLength: 255
+        phone:
+          type: string
+          maxLength: 30
+      required:
+      - department_name
+      - full_name
+      - id
+    AppHospital:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 200
+        hospital_type:
+          $ref: '#/components/schemas/HospitalTypeEnum'
+        phone:
+          type: string
+          maxLength: 30
+        email:
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        address:
+          type: string
+          readOnly: true
+        street:
+          type: string
+          maxLength: 255
+        city:
+          type: string
+          maxLength: 100
+        state:
+          type: string
+          maxLength: 100
+        country:
+          type: string
+          maxLength: 100
+        website:
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 500
+          - type: string
+            maxLength: 0
+        facebook:
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 500
+          - type: string
+            maxLength: 0
+        twitter:
+          title: Twitter / X
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 500
+          - type: string
+            maxLength: 0
+        instagram:
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 500
+          - type: string
+            maxLength: 0
+        other_platform:
+          type: string
+          maxLength: 20
+        other_link:
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 500
+          - type: string
+            maxLength: 0
+        services: {}
+        specialties: {}
+        emergency_available:
+          type: boolean
+        bed_capacity:
+          type: integer
+          maximum: 4294967295
+          minimum: 0
+          format: int64
+          nullable: true
+        operating_hours:
+          type: string
+          maxLength: 200
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        is_managed:
+          type: boolean
+          readOnly: true
+          description: True once a manager has claimed it. False = 'currently unclaimed'.
+        distance_km:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+          description: Only when lat/lng are sent.
+      required:
+      - address
+      - distance_km
+      - id
+      - is_managed
+      - name
+    AppHospitalMini:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 200
+        address:
+          type: string
+          readOnly: true
+        is_active:
+          type: boolean
+          title: Visible in directory
+      required:
+      - address
+      - id
+      - name
+    AppHospitalRequest:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        type:
+          $ref: '#/components/schemas/HospitalRequestTypeEnum'
+        status:
+          $ref: '#/components/schemas/HospitalRequestStatusEnum'
+        hospital:
+          allOf:
+          - $ref: '#/components/schemas/AppHospitalMini'
+          readOnly: true
+        first_name:
+          type: string
+          maxLength: 100
+        last_name:
+          type: string
+          maxLength: 100
+        admin_note:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        reviewed_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - created_at
+      - first_name
+      - hospital
+      - id
+    AppUser:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+        full_name:
+          type: string
+          maxLength: 150
+        phone:
+          type: string
+          maxLength: 30
+        gender:
+          oneOf:
+          - $ref: '#/components/schemas/GenderEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        country:
+          type: string
+          maxLength: 100
+        avatar:
+          type: string
+          format: uri
+          nullable: true
+        date_joined:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - date_joined
+      - email
+      - id
+    AppointmentBookRequest:
+      type: object
+      properties:
+        doctor:
+          type: integer
+        date:
+          type: string
+          format: date
+        time:
+          type: string
+          format: time
+          description: Pick a free slot from doctors/{id}/slots/.
+        type:
+          allOf:
+          - $ref: '#/components/schemas/AppointmentTypeEnum'
+          default: consultation
+        reason:
+          type: string
+          maxLength: 255
+      required:
+      - date
+      - doctor
+      - time
+    AppointmentStatusEnum:
+      enum:
+      - scheduled
+      - completed
+      - cancelled
+      - no_show
+      type: string
+      description: '* `scheduled` - Scheduled
+
+        * `completed` - Completed
+
+        * `cancelled` - Cancelled
+
+        * `no_show` - No-show'
+    AppointmentTypeEnum:
+      enum:
+      - consultation
+      - follow_up
+      - checkup
+      - emergency
+      type: string
+      description: '* `consultation` - Consultation
+
+        * `follow_up` - Follow-up
+
+        * `checkup` - Check-up
+
+        * `emergency` - Emergency'
+    AuthResponse:
+      type: object
+      properties:
+        access:
+          type: string
+          description: 'JWT access token. Send as `Authorization: Bearer <access>`. Valid for 60 minutes.'
+        refresh:
+          type: string
+          description: Refresh token for auth/refresh/. Valid for 7 days; each refresh returns a new one.
+        user:
+          $ref: '#/components/schemas/AppUser'
+      required:
+      - access
+      - refresh
+      - user
+    BlankEnum:
+      enum:
+      - ''
+    BloodGroupEnum:
+      enum:
+      - A+
+      - A-
+      - B+
+      - B-
+      - AB+
+      - AB-
+      - O+
+      - O-
+      type: string
+      description: '* `A+` - A+
+
+        * `A-` - A-
+
+        * `B+` - B+
+
+        * `B-` - B-
+
+        * `AB+` - AB+
+
+        * `AB-` - AB-
+
+        * `O+` - O+
+
+        * `O-` - O-'
+    Detail:
+      type: object
+      properties:
+        detail:
+          type: string
+      required:
+      - detail
+    ForgotPasswordRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+      required:
+      - email
+    GenderEnum:
+      enum:
+      - male
+      - female
+      - other
+      type: string
+      description: '* `male` - Male
+
+        * `female` - Female
+
+        * `other` - Other'
+    HospitalClaimRequest:
+      type: object
+      properties:
+        first_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        last_name:
+          type: string
+          maxLength: 100
+      required:
+      - first_name
+    HospitalRequestStatusEnum:
+      enum:
+      - pending
+      - approved
+      - rejected
+      type: string
+      description: '* `pending` - Pending
+
+        * `approved` - Approved
+
+        * `rejected` - Rejected'
+    HospitalRequestTypeEnum:
+      enum:
+      - manager
+      - new_hospital
+      type: string
+      description: '* `manager` - Manager request
+
+        * `new_hospital` - New hospital'
+    HospitalSubmitRequest:
+      type: object
+      description: '''Can''t find your hospital? Add it manually'' — same fields as the app''s information form.'
+      properties:
+        first_name:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 100
+        last_name:
+          type: string
+          writeOnly: true
+          maxLength: 100
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        hospital_type:
+          $ref: '#/components/schemas/HospitalTypeEnum'
+        phone:
+          type: string
+          maxLength: 30
+        email:
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        street:
+          type: string
+          maxLength: 255
+        city:
+          type: string
+          maxLength: 100
+        state:
+          type: string
+          maxLength: 100
+        country:
+          type: string
+          maxLength: 100
+        website:
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 500
+          - type: string
+            maxLength: 0
+        facebook:
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 500
+          - type: string
+            maxLength: 0
+        twitter:
+          title: Twitter / X
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 500
+          - type: string
+            maxLength: 0
+        instagram:
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 500
+          - type: string
+            maxLength: 0
+        other_platform:
+          type: string
+          maxLength: 20
+        other_link:
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 500
+          - type: string
+            maxLength: 0
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+      required:
+      - first_name
+      - name
+    HospitalTypeEnum:
+      enum:
+      - general
+      - specialty
+      - teaching
+      - children
+      - maternity
+      - psychiatric
+      - clinic
+      - other
+      type: string
+      description: '* `general` - General
+
+        * `specialty` - Specialty
+
+        * `teaching` - Teaching
+
+        * `children` - Children''s
+
+        * `maternity` - Maternity
+
+        * `psychiatric` - Psychiatric
+
+        * `clinic` - Clinic
+
+        * `other` - Other'
+    LoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - email
+      - password
+    LogoutRequest:
+      type: object
+      properties:
+        refresh:
+          type: string
+          minLength: 1
+          description: The refresh token to revoke.
+      required:
+      - refresh
+    NearbyHospital:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        address:
+          type: string
+        emergency_available:
+          type: boolean
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+        distance_km:
+          type: number
+          format: double
+      required:
+      - address
+      - distance_km
+      - emergency_available
+      - id
+      - latitude
+      - longitude
+      - name
+    PaginatedAppAmbulanceTripList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AppAmbulanceTrip'
+    PaginatedAppAppointmentList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AppAppointment'
+    PaginatedAppDoctorList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AppDoctor'
+    PaginatedAppHospitalList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AppHospital'
+    PaginatedAppHospitalRequestList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AppHospitalRequest'
+    PatchedAppUserRequest:
+      type: object
+      properties:
+        full_name:
+          type: string
+          maxLength: 150
+        phone:
+          type: string
+          maxLength: 30
+        gender:
+          oneOf:
+          - $ref: '#/components/schemas/GenderEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        country:
+          type: string
+          maxLength: 100
+        avatar:
+          type: string
+          format: binary
+          nullable: true
+    PatchedPatientProfileRequest:
+      type: object
+      properties:
+        first_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        last_name:
+          type: string
+          maxLength: 100
+        gender:
+          oneOf:
+          - $ref: '#/components/schemas/GenderEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        date_of_birth:
+          type: string
+          format: date
+          nullable: true
+        blood_group:
+          oneOf:
+          - $ref: '#/components/schemas/BloodGroupEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        phone:
+          type: string
+          maxLength: 30
+        address:
+          type: string
+          maxLength: 255
+        city:
+          type: string
+          maxLength: 100
+        emergency_contact_name:
+          type: string
+          maxLength: 150
+        emergency_contact_phone:
+          type: string
+          maxLength: 30
+        allergies:
+          type: string
+        medical_notes:
+          type: string
+    PatientProfile:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        mrn:
+          type: string
+          readOnly: true
+          nullable: true
+          title: Patient ID
+        first_name:
+          type: string
+          maxLength: 100
+        last_name:
+          type: string
+          maxLength: 100
+        gender:
+          oneOf:
+          - $ref: '#/components/schemas/GenderEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        date_of_birth:
+          type: string
+          format: date
+          nullable: true
+        age:
+          type: integer
+          readOnly: true
+        blood_group:
+          oneOf:
+          - $ref: '#/components/schemas/BloodGroupEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        phone:
+          type: string
+          maxLength: 30
+        address:
+          type: string
+          maxLength: 255
+        city:
+          type: string
+          maxLength: 100
+        emergency_contact_name:
+          type: string
+          maxLength: 150
+        emergency_contact_phone:
+          type: string
+          maxLength: 30
+        allergies:
+          type: string
+        medical_notes:
+          type: string
+      required:
+      - age
+      - first_name
+      - id
+      - mrn
+    PatientProfileRequest:
+      type: object
+      properties:
+        first_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        last_name:
+          type: string
+          maxLength: 100
+        gender:
+          oneOf:
+          - $ref: '#/components/schemas/GenderEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        date_of_birth:
+          type: string
+          format: date
+          nullable: true
+        blood_group:
+          oneOf:
+          - $ref: '#/components/schemas/BloodGroupEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        phone:
+          type: string
+          maxLength: 30
+        address:
+          type: string
+          maxLength: 255
+        city:
+          type: string
+          maxLength: 100
+        emergency_contact_name:
+          type: string
+          maxLength: 150
+        emergency_contact_phone:
+          type: string
+          maxLength: 30
+        allergies:
+          type: string
+        medical_notes:
+          type: string
+      required:
+      - first_name
+    RegisterRequest:
+      type: object
+      properties:
+        full_name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          minLength: 1
+        phone:
+          type: string
+          maxLength: 30
+        gender:
+          oneOf:
+          - $ref: '#/components/schemas/GenderEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        password:
+          type: string
+          writeOnly: true
+          minLength: 8
+      required:
+      - email
+      - full_name
+      - password
+    ResetPasswordRequest:
+      type: object
+      properties:
+        reset_token:
+          type: string
+          minLength: 1
+        new_password:
+          type: string
+          writeOnly: true
+          minLength: 8
+      required:
+      - new_password
+      - reset_token
+    ResetToken:
+      type: object
+      properties:
+        reset_token:
+          type: string
+          description: Send this to auth/reset-password/ within 10 minutes.
+      required:
+      - reset_token
+    Slot:
+      type: object
+      properties:
+        time:
+          type: string
+          format: time
+        available:
+          type: boolean
+      required:
+      - available
+      - time
+    SlotsResponse:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        works_this_day:
+          type: boolean
+        slot_minutes:
+          type: integer
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/Slot'
+      required:
+      - date
+      - slot_minutes
+      - slots
+      - works_this_day
+    TokenRefresh:
+      type: object
+      properties:
+        access:
+          type: string
+          readOnly: true
+        refresh:
+          type: string
+      required:
+      - access
+      - refresh
+    TokenRefreshRequest:
+      type: object
+      properties:
+        refresh:
+          type: string
+          minLength: 1
+      required:
+      - refresh
+    TripStatusEnum:
+      enum:
+      - dispatched
+      - picked_up
+      - completed
+      - cancelled
+      type: string
+      description: '* `dispatched` - Heading to pickup
+
+        * `picked_up` - Patient on board
+
+        * `completed` - Completed
+
+        * `cancelled` - Cancelled'
+    VerifyResetCodeRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+        code:
+          type: string
+          minLength: 1
+          description: The 6-digit code from the email.
+          pattern: ^\s*\d{6}\s*$
+      required:
+      - code
+      - email
+  securitySchemes:
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+tags:
+- name: App · Auth
+  description: Register, login, tokens, forgot/reset password.
+- name: App · Profile
+  description: The signed-in user's account and medical profile.
+- name: App · Doctors & hospitals
+  description: 'Public browsing: departments, doctors (with free slots), hospitals.'
+- name: App · Appointments
+  description: Book, list and cancel doctor appointments.
+- name: App · Ambulance
+  description: Fare estimate, request an ambulance, live tracking, cancel.
+- name: App · Hospital requests
+  description: Claim a hospital or add one that isn't listed.
