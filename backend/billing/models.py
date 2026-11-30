@@ -8,6 +8,7 @@ from django.conf import settings
 from django.db import models
 from django.db.models import F, Q, Sum
 from django.utils import timezone
+from core.tenancy import TenantOwnedModel
 
 ZERO = Decimal("0.00")
 
@@ -22,8 +23,8 @@ def money(value) -> Decimal:
         raise ValidationError({"amount": f"“{value}” is not a valid amount."})
 
 
-class TaxRate(models.Model):
-    name = models.CharField(max_length=60, unique=True)
+class TaxRate(TenantOwnedModel):
+    name = models.CharField(max_length=60)
     percent = models.DecimalField(max_digits=5, decimal_places=2)
     is_default = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
@@ -32,14 +33,15 @@ class TaxRate(models.Model):
         ordering = ["-is_default", "name"]
         constraints = [
             models.CheckConstraint(condition=Q(percent__gte=0) & Q(percent__lte=100), name="tax_percent_range"),
-            models.UniqueConstraint(fields=["is_default"], condition=Q(is_default=True), name="one_default_tax_rate"),
+            models.UniqueConstraint(fields=["tenant"], condition=Q(is_default=True), name="one_default_tax_rate_per_tenant"),
+            models.UniqueConstraint(fields=["tenant", "name"], name="unique_tax_rate_name_per_tenant"),
         ]
 
     def __str__(self):
         return f"{self.name} ({self.percent}%)"
 
 
-class ServiceCharge(models.Model):
+class ServiceCharge(TenantOwnedModel):
     """Price list: procedures and services that can be added to an invoice."""
 
     class Category(models.TextChoices):
@@ -53,7 +55,7 @@ class ServiceCharge(models.Model):
         SERVICE = "service", "Service"
         OTHER = "other", "Other"
 
-    code = models.CharField(max_length=20, unique=True)
+    code = models.CharField(max_length=20)
     name = models.CharField(max_length=150)
     category = models.CharField(max_length=20, choices=Category.choices, default=Category.SERVICE)
     price = models.DecimalField(max_digits=12, decimal_places=2)
@@ -64,13 +66,14 @@ class ServiceCharge(models.Model):
 
     class Meta:
         ordering = ["category", "name"]
-        constraints = [models.CheckConstraint(condition=Q(price__gte=0), name="service_price_not_negative")]
+        constraints = [
+            models.UniqueConstraint(fields=["tenant", "code"], name="unique_service_code_per_tenant"),models.CheckConstraint(condition=Q(price__gte=0), name="service_price_not_negative")]
 
     def __str__(self):
         return f"{self.code} {self.name}"
 
 
-class Invoice(models.Model):
+class Invoice(TenantOwnedModel):
     class Status(models.TextChoices):
         DRAFT = "draft", "Draft"
         ISSUED = "issued", "Unpaid"
@@ -109,6 +112,10 @@ class Invoice(models.Model):
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    branch = models.ForeignKey("tenancy.Branch", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    tenant_parent = "patient"
+    tenant_related = ('admission', 'branch')
 
     class Meta:
         ordering = ["-created_at"]
@@ -178,7 +185,7 @@ class Invoice(models.Model):
             self.status = self.Status.ISSUED
 
 
-class InvoiceItem(models.Model):
+class InvoiceItem(TenantOwnedModel):
     invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE, related_name="items")
     category = models.CharField(max_length=20, choices=ServiceCharge.Category.choices, default=ServiceCharge.Category.SERVICE)
     description = models.CharField(max_length=255)
@@ -192,6 +199,9 @@ class InvoiceItem(models.Model):
     service = models.ForeignKey(ServiceCharge, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     is_void = models.BooleanField(default=False, help_text="Set when the invoice is cancelled")
     created_at = models.DateTimeField(auto_now_add=True)
+
+    tenant_parent = "invoice"
+    tenant_related = ('service',)
 
     class Meta:
         ordering = ["id"]
@@ -210,7 +220,7 @@ class InvoiceItem(models.Model):
         super().save(*args, **kwargs)
 
 
-class Payment(models.Model):
+class Payment(TenantOwnedModel):
     class Method(models.TextChoices):
         CASH = "cash", "Cash"
         CARD = "card", "Card (POS)"
@@ -243,6 +253,10 @@ class Payment(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    branch = models.ForeignKey("tenancy.Branch", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    tenant_parent = "invoice"
+    tenant_related = ('branch',)
+
     class Meta:
         ordering = ["-created_at"]
         indexes = [models.Index(fields=["method", "-paid_at"]), models.Index(fields=["invoice", "status"])]
@@ -265,7 +279,7 @@ class Payment(models.Model):
         return money(self.amount - self.amount_refunded) if self.status == self.Status.COMPLETED else ZERO
 
 
-class Refund(models.Model):
+class Refund(TenantOwnedModel):
     refund_no = models.CharField(max_length=20, unique=True, null=True, blank=True, editable=False)
     payment = models.ForeignKey(Payment, on_delete=models.PROTECT, related_name="refunds")
     invoice = models.ForeignKey(Invoice, on_delete=models.PROTECT, related_name="refunds")
@@ -275,6 +289,9 @@ class Refund(models.Model):
     reason = models.CharField(max_length=255)
     refunded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     created_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    tenant_parent = "invoice"
+    tenant_related = ('payment',)
 
     class Meta:
         ordering = ["-created_at"]

@@ -46,8 +46,10 @@ class Permission(models.Model):
 class Role(models.Model):
     """A job role (Doctor, Nurse, Accountant…) with the permissions it grants."""
 
-    code = models.SlugField(max_length=40, unique=True)
-    name = models.CharField(max_length=80, unique=True)
+    # Empty = a built-in role shared by every hospital (changed only by the platform).
+    tenant = models.ForeignKey("tenancy.Tenant", null=True, blank=True, on_delete=models.CASCADE, related_name="roles")
+    code = models.SlugField(max_length=40)
+    name = models.CharField(max_length=80)
     description = models.CharField(max_length=255, blank=True)
     is_system = models.BooleanField(default=False, help_text="Built-in roles can be edited but not deleted")
     is_active = models.BooleanField(default=True)
@@ -57,6 +59,12 @@ class Role(models.Model):
 
     class Meta:
         ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(fields=["code"], condition=models.Q(tenant__isnull=True), name="unique_system_role_code"),
+            models.UniqueConstraint(fields=["name"], condition=models.Q(tenant__isnull=True), name="unique_system_role_name"),
+            models.UniqueConstraint(fields=["tenant", "code"], name="unique_role_code_per_tenant"),
+            models.UniqueConstraint(fields=["tenant", "name"], name="unique_role_name_per_tenant"),
+        ]
 
     def __str__(self):
         return self.name
@@ -78,6 +86,20 @@ class User(AbstractBaseUser, PermissionsMixin):
     avatar = models.ImageField(upload_to="avatars/", blank=True, null=True)
 
     role = models.ForeignKey(Role, null=True, blank=True, on_delete=models.PROTECT, related_name="users")
+    # Hospital this staff member works for. Empty for platform staff and for mobile-app patients.
+    tenant = models.ForeignKey("tenancy.Tenant", null=True, blank=True, on_delete=models.PROTECT, related_name="users")
+    # Branches the user may work in. Empty = every branch of their hospital.
+    branches = models.ManyToManyField("tenancy.Branch", blank=True, related_name="users")
+
+    # Personal health profile kept by the mobile-app user; copied into each hospital's patient record.
+    date_of_birth = models.DateField(null=True, blank=True)
+    blood_group = models.CharField(max_length=3, blank=True)
+    address = models.CharField(max_length=255, blank=True)
+    city = models.CharField(max_length=100, blank=True)
+    emergency_contact_name = models.CharField(max_length=150, blank=True)
+    emergency_contact_phone = models.CharField(max_length=30, blank=True)
+    allergies = models.TextField(blank=True)
+    medical_notes = models.TextField(blank=True)
 
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
@@ -117,6 +139,7 @@ class StaffProfile(models.Model):
     department = models.ForeignKey(
         "hms.Department", null=True, blank=True, on_delete=models.SET_NULL, related_name="staff",
     )
+    branch = models.ForeignKey("tenancy.Branch", null=True, blank=True, on_delete=models.SET_NULL, related_name="staff_profiles")
     employment_type = models.CharField(max_length=20, choices=EmploymentType.choices, default=EmploymentType.FULL_TIME)
     joining_date = models.DateField(null=True, blank=True)
     national_id = models.CharField("national ID", max_length=30, blank=True)

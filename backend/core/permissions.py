@@ -72,12 +72,34 @@ def required_permission(view, request):
 
 
 class RolePermission(BasePermission):
+    """
+    Staff API gate, in order: active staff → hospital context (core.tenancy.activate) → platform-only views →
+    module licence (`required_module`) → role permission (`rbac_perms`).
+    """
+
     message = "Your role does not allow this action."
 
     def has_permission(self, request, view):
+        from django.core.exceptions import ObjectDoesNotExist
+        from rest_framework.exceptions import PermissionDenied
+
+        from .tenancy import activate, enabled_modules
+
         user = request.user
         if not (user and user.is_authenticated and user.is_active and user.is_staff):
             return False
+        try:
+            activate(request)
+        except ObjectDoesNotExist:
+            return False
+
+        if getattr(view, "platform_only", False) and not request.is_platform:
+            raise PermissionDenied("Only platform administrators can do this.")
+
+        module = getattr(view, "required_module", None)
+        if module and request.tenant is not None and module not in enabled_modules(request.tenant):
+            raise PermissionDenied("This module is not part of your hospital's subscription.")
+
         if user.is_superuser:
             return True
         code = required_permission(view, request)

@@ -17,7 +17,7 @@ def sync_rbac(**kwargs):
         by_code = {p.code: p for p in Permission.objects.all()}
         for code, (name, description, perms) in DEFAULT_ROLES.items():
             role, created = Role.objects.get_or_create(
-                code=code, defaults={"name": name, "description": description, "is_system": True},
+                code=code, tenant=None, defaults={"name": name, "description": description, "is_system": True},
             )
             if created:
                 role.permissions.set([by_code[c] for c in perms])
@@ -30,5 +30,5 @@ def sync_rbac(**kwargs):
         from .models import User
 
         User.objects.filter(is_superuser=True, role__isnull=True).update(
-            role=Role.objects.get(code="super_admin"), is_staff=True,
+            role=Role.objects.get(code="super_admin", tenant=None), is_staff=True,
         )

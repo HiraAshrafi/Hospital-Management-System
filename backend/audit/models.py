@@ -21,6 +21,8 @@ class AuditLog(models.Model):
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="audit_logs",
     )
     user_email = models.EmailField(blank=True, help_text="Kept even if the user is later deleted")
+    tenant = models.ForeignKey("tenancy.Tenant", null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+                               help_text="Hospital the action happened in (empty = platform)")
     action = models.CharField(max_length=20, choices=Action.choices)
     module = models.CharField(max_length=40, blank=True, help_text="e.g. patients, billing")
     model = models.CharField(max_length=80, blank=True, help_text="app_label.model")
@@ -53,6 +55,7 @@ class LoginHistory(models.Model):
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="login_history",
     )
     email = models.EmailField()
+    tenant = models.ForeignKey("tenancy.Tenant", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     channel = models.CharField(max_length=10, choices=Channel.choices, default=Channel.ADMIN)
     success = models.BooleanField()
     failure_reason = models.CharField(max_length=120, blank=True)

@@ -39,6 +39,7 @@ INSTALLED_APPS = [
     "drf_spectacular",
     # Local
     "core",
+    "tenancy",
     "audit",
     "notifications",
     "accounts",
@@ -60,6 +61,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "core.middleware.TenantDBContextMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"

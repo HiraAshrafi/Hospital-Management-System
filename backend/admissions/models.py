@@ -5,11 +5,12 @@ from django.conf import settings
 from django.db import models
 from django.db.models import F, Q
 from django.utils import timezone
+from core.tenancy import TenantOwnedModel
 
 ICU_WARD_TYPES = ("icu", "ccu", "nicu", "picu", "hdu")
 
 
-class Ward(models.Model):
+class Ward(TenantOwnedModel):
     class Type(models.TextChoices):
         GENERAL = "general", "General ward"
         SEMI_PRIVATE = "semi_private", "Semi-private"
@@ -28,7 +29,7 @@ class Ward(models.Model):
         MALE = "male", "Male only"
         FEMALE = "female", "Female only"
 
-    name = models.CharField(max_length=100, unique=True)
+    name = models.CharField(max_length=100)
     code = models.CharField(max_length=20, blank=True)
     ward_type = models.CharField(max_length=20, choices=Type.choices, default=Type.GENERAL)
     department = models.ForeignKey("hms.Department", null=True, blank=True, on_delete=models.SET_NULL, related_name="wards")
@@ -41,9 +42,13 @@ class Ward(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    branch = models.ForeignKey("tenancy.Branch", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    tenant_related = ('department', 'branch')
+
     class Meta:
         ordering = ["name"]
-        constraints = [models.CheckConstraint(condition=Q(daily_rate__gte=0), name="ward_rate_not_negative")]
+        constraints = [
+            models.UniqueConstraint(fields=["tenant", "name"], name="unique_ward_name_per_tenant"),models.CheckConstraint(condition=Q(daily_rate__gte=0), name="ward_rate_not_negative")]
 
     def __str__(self):
         return self.name
@@ -53,7 +58,7 @@ class Ward(models.Model):
         return self.ward_type in ICU_WARD_TYPES
 
 
-class Bed(models.Model):
+class Bed(TenantOwnedModel):
     class Status(models.TextChoices):
         AVAILABLE = "available", "Available"
         OCCUPIED = "occupied", "Occupied"
@@ -81,6 +86,8 @@ class Bed(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    tenant_parent = "ward"
+
     class Meta:
         ordering = ["ward__name", "number"]
         constraints = [models.UniqueConstraint(fields=["ward", "number"], name="unique_bed_number_per_ward")]
@@ -93,7 +100,7 @@ class Bed(models.Model):
         return self.daily_rate if self.daily_rate is not None else self.ward.daily_rate
 
 
-class Admission(models.Model):
+class Admission(TenantOwnedModel):
     class Status(models.TextChoices):
         ADMITTED = "admitted", "Admitted"
         DISCHARGED = "discharged", "Discharged"
@@ -144,6 +151,10 @@ class Admission(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    branch = models.ForeignKey("tenancy.Branch", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    tenant_parent = "patient"
+    tenant_related = ('doctor', 'department', 'current_bed', 'branch')
+
     class Meta:
         ordering = ["-admitted_at"]
         indexes = [
@@ -173,7 +184,7 @@ class Admission(models.Model):
         return max(1, (timezone.localtime(end).date() - timezone.localtime(self.admitted_at).date()).days or 1)
 
 
-class BedAssignment(models.Model):
+class BedAssignment(TenantOwnedModel):
     """One period a patient spent in one bed. The current one has no end."""
 
     class Reason(models.TextChoices):
@@ -190,6 +201,9 @@ class BedAssignment(models.Model):
     reason = models.CharField(max_length=20, choices=Reason.choices, default=Reason.ADMISSION)
     notes = models.CharField(max_length=255, blank=True)
     moved_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    tenant_parent = "admission"
+    tenant_related = ('bed',)
 
     class Meta:
         ordering = ["started_at"]

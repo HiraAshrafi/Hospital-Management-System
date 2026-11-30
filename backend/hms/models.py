@@ -4,6 +4,7 @@ from django.conf import settings
 from django.db import models
 from django.db.models import F, Q
 from django.utils import timezone
+from core.tenancy import TenantOwnedModel
 
 from core.files import RandomFilename, SafeUploadValidator, private_storage
 from core.models import SoftDeleteModel
@@ -29,8 +30,8 @@ class Weekday(models.TextChoices):
 WEEKDAY_BY_INDEX = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 
 
-class Department(models.Model):
-    name = models.CharField(max_length=120, unique=True)
+class Department(TenantOwnedModel):
+    name = models.CharField(max_length=120)
     code = models.CharField(max_length=20, blank=True)
     description = models.TextField(blank=True)
     location = models.CharField(max_length=120, blank=True, help_text="e.g. Block A, 2nd floor")
@@ -42,14 +43,17 @@ class Department(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    tenant_related = ('head',)
+
     class Meta:
         ordering = ["name"]
+        constraints = [models.UniqueConstraint(fields=["tenant", "name"], name="unique_department_name_per_tenant")]
 
     def __str__(self):
         return self.name
 
 
-class Doctor(SoftDeleteModel):
+class Doctor(TenantOwnedModel, SoftDeleteModel):
     # Login account for this doctor (role "Doctor"), so they can see their own appointments and patients.
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="doctor_profile",
@@ -80,6 +84,8 @@ class Doctor(SoftDeleteModel):
     joined_on = models.DateField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    tenant_related = ('department',)
 
     class Meta(SoftDeleteModel.Meta):
         ordering = ["first_name", "last_name"]
@@ -131,7 +137,7 @@ class Doctor(SoftDeleteModel):
 DEFAULT_SLOT_MINUTES = 20
 
 
-class DoctorSchedule(models.Model):
+class DoctorSchedule(TenantOwnedModel):
     """One weekday the doctor sees patients, with its own hours and slot length."""
 
     doctor = models.ForeignKey(Doctor, on_delete=models.CASCADE, related_name="schedules")
@@ -141,6 +147,10 @@ class DoctorSchedule(models.Model):
     slot_minutes = models.PositiveSmallIntegerField(default=DEFAULT_SLOT_MINUTES)
     max_patients = models.PositiveSmallIntegerField(null=True, blank=True, help_text="Empty = as many as fit")
     is_active = models.BooleanField(default=True)
+
+    branch = models.ForeignKey("tenancy.Branch", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    tenant_parent = "doctor"
+    tenant_related = ('branch',)
 
     class Meta:
         ordering = ["doctor", "weekday"]
@@ -154,13 +164,15 @@ class DoctorSchedule(models.Model):
         return f"{self.doctor} {self.weekday} {self.start_time:%H:%M}-{self.end_time:%H:%M}"
 
 
-class DoctorLeave(models.Model):
+class DoctorLeave(TenantOwnedModel):
     doctor = models.ForeignKey(Doctor, on_delete=models.CASCADE, related_name="leaves")
     start_date = models.DateField()
     end_date = models.DateField()
     reason = models.CharField(max_length=255, blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
+
+    tenant_parent = "doctor"
 
     class Meta:
         ordering = ["-start_date"]
@@ -178,7 +190,7 @@ class MaritalStatus(models.TextChoices):
     WIDOWED = "widowed", "Widowed"
 
 
-class Patient(SoftDeleteModel):
+class Patient(TenantOwnedModel, SoftDeleteModel):
     class BloodGroup(models.TextChoices):
         A_POS = "A+", "A+"
         A_NEG = "A-", "A-"
@@ -190,10 +202,11 @@ class Patient(SoftDeleteModel):
         O_NEG = "O-", "O-"
 
     # Medical record number, e.g. PT000123. Assigned after the first save.
-    mrn = models.CharField("patient ID", max_length=20, unique=True, null=True, blank=True, editable=False)
+    mrn = models.CharField("patient ID", max_length=20, null=True, blank=True, editable=False)
     # The mobile-app account this record belongs to (created on first booking). Empty for walk-in patients.
-    user = models.OneToOneField(
-        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="patient_profile",
+    # Mobile-app account of this patient. One record per hospital the person visits.
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="patient_records",
     )
     first_name = models.CharField(max_length=100)
     last_name = models.CharField(max_length=100, blank=True)
@@ -221,6 +234,11 @@ class Patient(SoftDeleteModel):
 
     class Meta(SoftDeleteModel.Meta):
         ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["tenant", "mrn"], name="unique_mrn_per_tenant"),
+            models.UniqueConstraint(fields=["tenant", "user"], condition=Q(user__isnull=False),
+                                    name="one_patient_record_per_user_per_tenant"),
+        ]
         indexes = [
             models.Index(fields=["last_name", "first_name"]),
             models.Index(fields=["phone"]),
@@ -249,7 +267,7 @@ class Patient(SoftDeleteModel):
         return today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day))
 
 
-class PatientAllergy(models.Model):
+class PatientAllergy(TenantOwnedModel):
     class Severity(models.TextChoices):
         MILD = "mild", "Mild"
         MODERATE = "moderate", "Moderate"
@@ -265,6 +283,8 @@ class PatientAllergy(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    tenant_parent = "patient"
+
     class Meta:
         ordering = ["allergen"]
         verbose_name_plural = "patient allergies"
@@ -274,7 +294,7 @@ class PatientAllergy(models.Model):
         return f"{self.patient}: {self.allergen}"
 
 
-class MedicalCondition(models.Model):
+class MedicalCondition(TenantOwnedModel):
     class Status(models.TextChoices):
         ACTIVE = "active", "Active"
         CHRONIC = "chronic", "Chronic"
@@ -291,6 +311,8 @@ class MedicalCondition(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    tenant_parent = "patient"
+
     class Meta:
         ordering = ["status", "-diagnosed_on", "name"]
         indexes = [models.Index(fields=["patient", "status"])]
@@ -299,7 +321,7 @@ class MedicalCondition(models.Model):
         return f"{self.patient}: {self.name}"
 
 
-class MedicalHistoryEntry(models.Model):
+class MedicalHistoryEntry(TenantOwnedModel):
     class Category(models.TextChoices):
         PAST_ILLNESS = "past_illness", "Past illness"
         SURGERY = "surgery", "Surgery / procedure"
@@ -319,6 +341,8 @@ class MedicalHistoryEntry(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    tenant_parent = "patient"
+
     class Meta:
         ordering = ["-event_date", "-created_at"]
         verbose_name_plural = "medical history entries"
@@ -327,7 +351,7 @@ class MedicalHistoryEntry(models.Model):
         return f"{self.patient}: {self.title}"
 
 
-class PatientDocument(models.Model):
+class PatientDocument(TenantOwnedModel):
     """Scanned reports, IDs, insurance cards… Stored privately; downloaded only through the API."""
 
     class Category(models.TextChoices):
@@ -351,6 +375,8 @@ class PatientDocument(models.Model):
     uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
 
+    tenant_parent = "patient"
+
     class Meta:
         ordering = ["-created_at"]
         indexes = [models.Index(fields=["patient", "-created_at"])]
@@ -366,7 +392,7 @@ class PatientDocument(models.Model):
         return result
 
 
-class Appointment(models.Model):
+class Appointment(TenantOwnedModel):
     class Status(models.TextChoices):
         SCHEDULED = "scheduled", "Scheduled"
         COMPLETED = "completed", "Completed"
@@ -401,6 +427,10 @@ class Appointment(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    branch = models.ForeignKey("tenancy.Branch", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    tenant_parent = "patient"
+    tenant_related = ('doctor', 'branch')
 
     class Meta:
         ordering = ["-date", "-time"]

@@ -7,6 +7,7 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView, Spec
 urlpatterns = [
     path("django-admin/", admin.site.urls),
     path("api/", include("accounts.urls")),
+    path("api/", include("tenancy.urls")),
     path("api/", include("hospitals.urls")),
     path("api/", include("hms.urls")),
     path("api/", include("ambulances.urls")),

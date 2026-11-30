@@ -3,6 +3,7 @@ import secrets
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
+from core.tenancy import TenantOwnedModel
 
 from hospitals.models import Hospital
 
@@ -11,7 +12,7 @@ def new_tracking_token():
     return secrets.token_urlsafe(24)
 
 
-class Ambulance(models.Model):
+class Ambulance(TenantOwnedModel):
     class Type(models.TextChoices):
         BASIC = "basic", "Basic (BLS)"
         ALS = "als", "Advanced (ALS, oxygen)"
@@ -52,6 +53,9 @@ class Ambulance(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    branch = models.ForeignKey("tenancy.Branch", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    tenant_related = ('branch',)
+
     class Meta:
         ordering = ["vehicle_no"]
         indexes = [models.Index(fields=["status"])]
@@ -60,7 +64,7 @@ class Ambulance(models.Model):
         return f"{self.vehicle_no} ({self.driver_name})"
 
 
-class AmbulanceTrip(models.Model):
+class AmbulanceTrip(TenantOwnedModel):
     class Status(models.TextChoices):
         DISPATCHED = "dispatched", "Heading to pickup"
         PICKED_UP = "picked_up", "Patient on board"
@@ -107,6 +111,9 @@ class AmbulanceTrip(models.Model):
     cancelled_at = models.DateTimeField(null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    tenant_parent = "ambulance"
+    tenant_related = ('patient',)
+
     class Meta:
         ordering = ["-created_at"]
         indexes = [models.Index(fields=["status", "-created_at"])]
@@ -115,7 +122,7 @@ class AmbulanceTrip(models.Model):
         return f"Trip #{self.pk} · {self.ambulance.vehicle_no} · {self.patient_name}"
 
 
-class LocationPing(models.Model):
+class LocationPing(TenantOwnedModel):
     """Position history, used to draw the route an ambulance has driven."""
 
     ambulance = models.ForeignKey(Ambulance, on_delete=models.CASCADE, related_name="pings")
@@ -123,6 +130,8 @@ class LocationPing(models.Model):
     longitude = models.DecimalField(max_digits=9, decimal_places=6)
     speed_kmh = models.DecimalField(max_digits=5, decimal_places=1, null=True, blank=True)
     recorded_at = models.DateTimeField(default=timezone.now)
+
+    tenant_parent = "ambulance"
 
     class Meta:
         ordering = ["-recorded_at"]

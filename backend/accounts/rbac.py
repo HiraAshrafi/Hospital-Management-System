@@ -71,6 +71,12 @@ PERMISSIONS = [
     ("ambulances.view", "Ambulances", "View fleet, live map and trips"),
     ("ambulances.manage", "Ambulances", "Add and edit ambulances and rates"),
     ("ambulances.dispatch", "Ambulances", "Dispatch ambulances and update trips"),
+    ("ambulances.drive", "Ambulances", "Drive: see own trips and update their progress"),
+
+    ("branches.view", "Hospital", "View branches"),
+    ("branches.manage", "Hospital", "Add, edit and close branches"),
+    ("hospital.settings", "Hospital", "Edit the hospital profile and settings"),
+    ("subscription.view", "Hospital", "View the subscription, modules and subscription invoices"),
 ]
 
 ALL = [code for code, _, _ in PERMISSIONS]
@@ -84,8 +90,12 @@ def _module(*prefixes):
 DEFAULT_ROLES = {
     "super_admin": ("Super Admin", "Full access, including roles and permissions.", ALL),
     "hospital_admin": (
-        "Hospital Admin", "Runs the hospital: everything except editing roles.",
-        [c for c in ALL if c != "roles.manage"],
+        "Hospital Admin", "Runs one hospital: every module, staff, custom roles, branches and settings.",
+        ALL,
+    ),
+    "branch_manager": (
+        "Branch Manager", "Runs the branches they are assigned to.",
+        [c for c in ALL if c not in ("roles.manage", "branches.manage", "hospital.settings", "audit.view", "subscription.view")],
     ),
     "doctor": (
         "Doctor", "Sees their patients, writes prescriptions, orders and reviews lab tests.",
@@ -127,6 +137,10 @@ DEFAULT_ROLES = {
         ["dashboard.view", "patients.view",
          "billing.view", "billing.manage", "billing.collect", "billing.discount", "billing.refund",
          "expenses.view", "expenses.manage", "reports.view", "reports.export", "pharmacy.view"],
+    ),
+    "ambulance_driver": (
+        "Ambulance Driver", "Sees their own trips and updates pickup and drop-off.",
+        ["ambulances.view", "ambulances.drive"],
     ),
     "hr_manager": (
         "HR Manager", "Staff accounts, doctors and departments.",
