@@ -1,6 +1,7 @@
 import re
 from datetime import time, timedelta
 from decimal import Decimal
+from unittest import mock
 
 from django.core import mail
 from django.core.cache import cache
@@ -154,7 +155,8 @@ class HospitalRequestTests(AppApiTestCase):
 
 
 class AmbulanceTests(AppApiTestCase):
-    def test_quote_request_track_cancel(self):
+    @mock.patch("ambulances.pricing.is_night", return_value=False)  # fares below are day rates
+    def test_quote_request_track_cancel(self, _is_night):
         quote = self.client.get(f"{API}/ambulance/quote/", {"pickup_lat": 23.7577, "pickup_lng": 90.3897, "hospital": self.hospital.pk}).data
         basic = next(o for o in quote["options"] if o["type"] == "basic")
         self.assertTrue(basic["available"])

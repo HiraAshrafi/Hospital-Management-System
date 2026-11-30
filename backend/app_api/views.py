@@ -500,6 +500,8 @@ class AmbulanceQuoteView(APIView):
             key=lambda h: h["distance_km"])[:8]
         dlat, dlng = _float(p.get("destination_lat")), _float(p.get("destination_lng"))
         if p.get("hospital"):
+            if not p["hospital"].isdigit():
+                raise ValidationError({"hospital": "Send the hospital id as a number."})
             h = hospitals.filter(pk=p["hospital"]).first()
             if h:
                 dlat, dlng = float(h.latitude), float(h.longitude)

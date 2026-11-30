@@ -2,7 +2,7 @@
 Invoices, line items, payments and refunds. All money is Decimal (2 places); totals are always recomputed
 on the server from the items (see Invoice.recalculate) and never taken from the client.
 """
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from django.conf import settings
 from django.db import models
@@ -13,7 +13,13 @@ ZERO = Decimal("0.00")
 
 
 def money(value) -> Decimal:
-    return Decimal(value or 0).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    try:
+        return Decimal(value or 0).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    except (InvalidOperation, TypeError, ValueError):
+        # Raw request values (amount, quantity, price, discount) reach here; answer 400, not 500.
+        from rest_framework.exceptions import ValidationError
+
+        raise ValidationError({"amount": f"“{value}” is not a valid amount."})
 
 
 class TaxRate(models.Model):

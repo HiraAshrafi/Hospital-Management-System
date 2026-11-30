@@ -1410,7 +1410,9 @@ components:
           type: string
           maxLength: 255
         status:
-          $ref: '#/components/schemas/AppointmentStatusEnum'
+          allOf:
+          - $ref: '#/components/schemas/AppointmentStatusEnum'
+          default: scheduled
         fee:
           type: string
           format: decimal
@@ -1503,7 +1505,7 @@ components:
           default: ''
         experience_years:
           type: integer
-          maximum: 65535
+          maximum: 32767
           minimum: 0
         consultation_fee:
           type: string
@@ -1661,9 +1663,8 @@ components:
           type: boolean
         bed_capacity:
           type: integer
-          maximum: 4294967295
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
         operating_hours:
           type: string

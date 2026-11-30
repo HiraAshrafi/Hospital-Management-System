@@ -20,6 +20,8 @@ class NotificationViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
     rbac_perms = {"*": "staff"}
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):  # API docs generation
+            return Notification.objects.none()
         qs = Notification.objects.filter(recipient=self.request.user)
         if self.request.query_params.get("unread") in ("1", "true"):
             qs = qs.filter(read_at__isnull=True)

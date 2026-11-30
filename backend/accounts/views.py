@@ -106,9 +106,12 @@ class UserViewSet(AuditedViewSetMixin, viewsets.ModelViewSet):
         serializer.save()
 
     def destroy(self, request, *args, **kwargs):
-        if self.get_object() == request.user:
+        user = self.get_object()
+        if user == request.user:
             return Response({"detail": "You cannot delete your own account."},
                             status=status.HTTP_400_BAD_REQUEST)
+        if user.is_superuser and not request.user.is_superuser:
+            raise PermissionDenied("Only a Super Admin can delete a Super Admin.")
         return super().destroy(request, *args, **kwargs)
 
     @action(detail=True, methods=["post"])

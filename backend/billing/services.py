@@ -199,7 +199,11 @@ def update_item(item, *, quantity=None, unit_price=None, description=None):
         item.unit_price = money(unit_price)
     if description:
         item.description = description[:255]
-    item.save()
+    if item.source_type:
+        # Sourced lines keep their stored exact total (admission lines: unit price is only an average).
+        item.save(update_fields=["description"])
+    else:
+        item.save()
     invoice.recalculate()
     return invoice
 

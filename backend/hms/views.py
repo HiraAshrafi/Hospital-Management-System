@@ -4,6 +4,7 @@ import django_filters
 from django.db import transaction
 from django.db.models import Count, Exists, Max, OuterRef, Q
 from django.utils import timezone
+from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -72,6 +73,7 @@ class DepartmentViewSet(AuditedViewSetMixin, viewsets.ModelViewSet):
         row = department_analytics(start, end, department=self.get_object())[0]
         return Response({"period": key, "start": start, "end": end, **row})
 
+    @extend_schema(operation_id="departments_analytics_list")
     @action(detail=False, methods=["get"], url_path="analytics")
     def analytics_all(self, request):
         start, end, key = period_range(request)
@@ -137,6 +139,7 @@ class DoctorViewSet(AuditedViewSetMixin, viewsets.ModelViewSet):
         start, end, key = period_range(request)
         return Response({"period": key, "start": start, "end": end, **doctor_performance(self.get_object(), start, end)})
 
+    @extend_schema(operation_id="doctors_performance_list")
     @action(detail=False, methods=["get"], url_path="performance")
     def performance_all(self, request):
         start, end, key = period_range(request)
@@ -174,13 +177,22 @@ class PatientFilter(django_filters.FilterSet):
         model = Patient
         fields = ["gender", "blood_group", "is_active", "marital_status"]
 
-    def filter_age_min(self, qs, name, value):
+    @staticmethod
+    def _years_ago(years):
+        """Today's date `years` ago (29 Feb → 28 Feb in non-leap years)."""
+        if not 0 <= years <= 200:
+            raise ValidationError({"age": "Age must be between 0 and 150."})
         today = timezone.localdate()
-        return qs.filter(date_of_birth__lte=today.replace(year=today.year - int(value)))
+        try:
+            return today.replace(year=today.year - years)
+        except ValueError:
+            return today.replace(year=today.year - years, day=28)
+
+    def filter_age_min(self, qs, name, value):
+        return qs.filter(date_of_birth__lte=self._years_ago(int(value)))
 
     def filter_age_max(self, qs, name, value):
-        today = timezone.localdate()
-        return qs.filter(date_of_birth__gt=today.replace(year=today.year - int(value) - 1))
+        return qs.filter(date_of_birth__gt=self._years_ago(int(value) + 1))
 
     def filter_has_upcoming(self, qs, name, value):
         cond = Q(appointments__status=S.SCHEDULED, appointments__date__gte=timezone.localdate())
@@ -293,6 +305,8 @@ class PatientRecordViewSet(AuditedViewSetMixin, viewsets.ModelViewSet):
     model = None
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):  # API docs generation
+            return self.model.objects.none()
         qs = self.model.objects.select_related("patient")
         patient = self.request.query_params.get("patient")
         if self.action == "list":
@@ -333,6 +347,8 @@ class PatientDocumentViewSet(AuditedViewSetMixin, mixins.ListModelMixin, mixins.
     rbac_perms = {"read": "patients.view_medical", "download": "patients.view_medical", "*": "patients.update"}
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):  # API docs generation
+            return PatientDocument.objects.none()
         qs = PatientDocument.objects.select_related("patient", "uploaded_by")
         if self.action == "list":
             patient = self.request.query_params.get("patient")

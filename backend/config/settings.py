@@ -272,6 +272,11 @@ SPECTACULAR_SETTINGS = {
         "HospitalRequestTypeEnum": "hospitals.models.HospitalRequest.Type",
         "HospitalRequestStatusEnum": "hospitals.models.HospitalRequest.Status",
         "GenderEnum": "accounts.models.User.Gender",
+        "AdmissionStatusEnum": "admissions.models.Admission.Status",
+        "BedStatusEnum": "admissions.models.Bed.Status",
+        "InvoiceStatusEnum": "billing.models.Invoice.Status",
+        "PaymentStatusEnum": "billing.models.Payment.Status",
+        "ConditionStatusEnum": "hms.models.MedicalCondition.Status",
     },
     "SWAGGER_UI_SETTINGS": {"persistAuthorization": True, "filter": True, "tryItOutEnabled": True},
 }
@@ -308,3 +313,7 @@ SSLCOMMERZ_STORE_PASSWORD = os.getenv("SSLCOMMERZ_STORE_PASSWORD", "")
 SSLCOMMERZ_SANDBOX = os.getenv("SSLCOMMERZ_SANDBOX", "True").lower() == "true"
 PUBLIC_API_URL = os.getenv("PUBLIC_API_URL", "http://localhost:8000/api")  # how the gateway reaches this backend
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
+
+# Number of reverse proxies we run in front of Django (e.g. 1 for nginx). 0 = trust only the direct connection,
+# so a client can't fake its IP in audit logs and login history with an X-Forwarded-For header.
+TRUSTED_PROXY_COUNT = int(os.getenv("TRUSTED_PROXY_COUNT", "0"))

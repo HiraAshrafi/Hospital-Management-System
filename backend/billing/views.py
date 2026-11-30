@@ -9,6 +9,7 @@ from django.db.models import Count, DecimalField, F, Q, Sum, Value
 from django.db.models.functions import Coalesce, TruncDate
 from django.http import HttpResponseRedirect
 from django.utils import timezone
+from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
@@ -332,6 +333,7 @@ def _confirm(data):
     return payment, "failed"
 
 
+@extend_schema(exclude=True)
 class SSLCommerzIPNView(APIView):
     """Server-to-server notification from SSLCommerz. Trusts nothing until validated with SSLCommerz."""
 
@@ -352,6 +354,7 @@ class SSLCommerzIPNView(APIView):
         return Response({"result": outcome})
 
 
+@extend_schema(exclude=True)
 class SSLCommerzReturnView(APIView):
     """Where the gateway sends the customer's browser back. Validates, then redirects to the invoice page."""
 
@@ -366,7 +369,8 @@ class SSLCommerzReturnView(APIView):
             payment, outcome = _confirm(data)
         else:
             payment = Payment.objects.filter(gateway_tran_id=data.get("tran_id"), status=Payment.Status.PENDING).first()
-            if payment:
+            # This endpoint is public: only a callback signed by SSLCommerz may close a pending payment.
+            if payment and sslcommerz.verify_signature(data):
                 payment.status = Payment.Status.CANCELLED if result == "cancel" else Payment.Status.FAILED
                 payment.save(update_fields=["status", "updated_at"])
             outcome = "cancelled" if result == "cancel" else "failed"

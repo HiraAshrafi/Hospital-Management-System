@@ -1,3 +1,4 @@
+import math
 from datetime import timedelta
 
 import django_filters
@@ -188,6 +189,8 @@ class QuoteView(APIView):
 
         dlat, dlng = _float(p.get("destination_lat")), _float(p.get("destination_lng"))
         if p.get("hospital"):
+            if not p["hospital"].isdigit():
+                return Response({"detail": "Send the hospital id as a number."}, status=status.HTTP_400_BAD_REQUEST)
             hospital = next((h for h in nearest if str(h["id"]) == p["hospital"]), None) or \
                 Hospital.objects.filter(pk=p["hospital"], latitude__isnull=False).values("latitude", "longitude").first()
             if hospital:
@@ -363,7 +366,8 @@ class TripViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.Creat
     @action(detail=True, methods=["post"])
     def advance(self, request, pk=None):
         final_fare = request.data.get("final_fare")
-        if final_fare not in (None, "") and (_float(final_fare) is None or _float(final_fare) < 0):
+        fare = _float(final_fare)
+        if final_fare not in (None, "") and (fare is None or not math.isfinite(fare) or fare < 0):
             return Response({"detail": "Final fare must be a positive number."}, status=status.HTTP_400_BAD_REQUEST)
         try:
             trip = advance_trip(self.get_object(), final_fare=final_fare if final_fare not in (None, "") else None)

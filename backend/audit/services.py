@@ -16,11 +16,20 @@ SECRET_FIELDS = {"password", "token", "tracking_token", "code_hash", "secret", "
 
 
 def client_ip(request):
+    """
+    The client's IP for audit records. X-Forwarded-For is set by the client unless a proxy overwrites it, so it is
+    only trusted when settings.TRUSTED_PROXY_COUNT says how many of our own proxies (e.g. nginx = 1) sit in front.
+    The real client is then the address that many hops from the right; otherwise the direct peer (REMOTE_ADDR).
+    """
     if request is None:
         return None
-    forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
-    ip = forwarded.split(",")[0].strip() if forwarded else request.META.get("REMOTE_ADDR")
-    return ip or None
+    from django.conf import settings
+
+    hops = getattr(settings, "TRUSTED_PROXY_COUNT", 0)
+    forwarded = [part.strip() for part in request.META.get("HTTP_X_FORWARDED_FOR", "").split(",") if part.strip()]
+    if hops > 0 and len(forwarded) >= hops:
+        return forwarded[-hops] or None
+    return request.META.get("REMOTE_ADDR") or None
 
 
 def _user_agent(request):

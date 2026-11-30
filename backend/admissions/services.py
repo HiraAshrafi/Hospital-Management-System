@@ -125,6 +125,8 @@ def discharge(admission: Admission, *, user, discharge_type, when=None, **fields
     if when < admission.admitted_at:
         raise ValidationError({"discharged_at": "Discharge can't be before admission."})
     current = BedAssignment.objects.select_for_update().filter(admission=admission, ended_at__isnull=True).first()
+    if current and when < current.started_at:
+        raise ValidationError({"discharged_at": "Discharge can't be before the patient moved to their current bed."})
     if current:
         current.ended_at = when
         current.save(update_fields=["ended_at"])

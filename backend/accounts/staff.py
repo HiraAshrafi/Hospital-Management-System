@@ -91,13 +91,14 @@ class StaffSerializer(serializers.ModelSerializer):
         role = attrs.get("role")
         if self.instance is None and not attrs.get("password"):
             raise serializers.ValidationError({"password": "Set a password for the new staff account."})
+        # Any edit of a Super Admin (password, email, role, active flag...) needs a Super Admin.
+        if self.instance is not None and self.instance.is_superuser and not request.user.is_superuser:
+            raise serializers.ValidationError({"detail": "Only a Super Admin can change a Super Admin."})
         if role is not None:
             if self.instance is not None and self.instance.pk == request.user.pk and role.pk != self.instance.role_id:
                 raise serializers.ValidationError({"role": "You can't change your own role."})
             if role.code == "super_admin" and not request.user.is_superuser:
                 raise serializers.ValidationError({"role": "Only a Super Admin can give the Super Admin role."})
-            if self.instance is not None and self.instance.is_superuser and not request.user.is_superuser:
-                raise serializers.ValidationError({"role": "Only a Super Admin can change a Super Admin."})
         return attrs
 
     @transaction.atomic
